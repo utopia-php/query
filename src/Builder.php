@@ -818,12 +818,7 @@ abstract class Builder implements
             foreach ($grouped->having as $havingQuery) {
                 foreach ($havingQuery->getValues() as $subQuery) {
                     /** @var Query $subQuery */
-                    $attr = $subQuery->getAttribute();
-                    if (isset($aliasToExpr[$attr])) {
-                        $havingClauses[] = $this->compileHavingCondition($subQuery, $aliasToExpr[$attr]);
-                    } else {
-                        $havingClauses[] = $this->compileFilter($subQuery);
-                    }
+                    $havingClauses[] = $this->compileHavingQuery($subQuery, $aliasToExpr);
                 }
             }
         }
@@ -838,6 +833,38 @@ abstract class Builder implements
         }
 
         return 'HAVING ' . \implode(' AND ', $havingClauses);
+    }
+
+    /**
+     * @param  array<string, string>  $aliasToExpr
+     */
+    private function compileHavingQuery(Query $query, array $aliasToExpr): string
+    {
+        $operator = match ($query->getMethod()) {
+            Method::And => 'AND',
+            Method::Or => 'OR',
+            default => null,
+        };
+
+        if ($operator === null) {
+            $attr = $query->getAttribute();
+
+            return isset($aliasToExpr[$attr])
+                ? $this->compileHavingCondition($query, $aliasToExpr[$attr])
+                : $this->compileFilter($query);
+        }
+
+        $parts = [];
+        foreach ($query->getValues() as $subQuery) {
+            /** @var Query $subQuery */
+            $parts[] = $this->compileHavingQuery($subQuery, $aliasToExpr);
+        }
+
+        if ($parts === []) {
+            return $operator === 'OR' ? '1 = 0' : '1 = 1';
+        }
+
+        return '(' . \implode(' ' . $operator . ' ', $parts) . ')';
     }
 
     /**
