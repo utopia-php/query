@@ -2,6 +2,15 @@
 
 All notable changes to `utopia-php/query` are documented in this file.
 
+## 0.8.1
+
+### Fixed
+
+- `having()` resolves aggregate aliases inside `and()` and `or()` groups to
+  their aggregate expression at any depth, as it already did at the top level.
+  Before, a nested condition compiled with the bare alias, which PostgreSQL and
+  ClickHouse reject in `HAVING`.
+
 ## 0.8.0
 
 ### Changed
